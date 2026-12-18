@@ -1,0 +1,26 @@
+name: Build for macOS 12 (Intel builder)
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - name: Build
+        working-directory: plugin
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+          cmake --build build --config Release -j 4 --target NeuralPiano_VST3
+      - name: Check and package
+        run: |
+          mkdir out
+          P="plugin/build/NeuralPiano_artefacts/Release/VST3/Neural Piano.vst3"
+          lipo -archs "$P/Contents/MacOS/Neural Piano"
+          dyld_info -platform "$P/Contents/MacOS/Neural Piano"
+          codesign --force --deep -s - "$P"
+          ditto -c -k --keepParent "$P" "out/Neural Piano.vst3.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: NeuralPiano-macOS12-universal
+          path: out/
