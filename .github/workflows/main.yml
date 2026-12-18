@@ -1,0 +1,25 @@
+name: Build for macOS 12
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - name: Build
+        working-directory: plugin
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+          cmake --build build --config Release -j 3
+      - name: Check and package
+        run: |
+          mkdir out
+          find plugin/build -name "*.vst3" -type d -prune | while read -r p; do
+            dyld_info -platform "$p/Contents/MacOS/"*
+            ditto -c -k --keepParent "$p" "out/$(basename "$p").zip"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: NeuralPiano-macOS12
+          path: out/
